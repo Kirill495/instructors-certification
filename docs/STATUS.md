@@ -6,7 +6,7 @@ Related: [Publication service design](publication-service-design.md),
 [Multi-module conventions](multi-module-conventions.md),
 [Observability plan](observability-plan.md).
 
-**Last updated**: 2026-10-09
+**Last updated**: 2026-11-27
 
 ## Done and committed
 
@@ -253,12 +253,9 @@ The other three, found while in the file:
 
 Two decisions recorded while here:
 
-- **Equal dates are rejected.** `!since.isBefore(till)` means a single-day query is impossible: asking
-  for "protocols of 9 October" with equal bounds is a `400`. This is deliberate and pinned by a test,
-  so it belongs in the endpoint's description — otherwise the first client will file it as a bug. Note
-  that it contradicts the query it guards: the SQL says `a.protocol_date between :since and :till`,
-  which is a **closed** interval, inclusive at both ends. So the endpoint treats the range as closed
-  everywhere except at its degenerate case, which it forbids. One of the two has to move.
+- **Both dates are inclusive.** Equal bounds select a single day. The controller returns
+  `400 Bad Request` when `since > till`, and SQL uses `BETWEEN` to include both endpoints.
+
 - **The cross-field check stays an `if`, not a Bean Validation annotation.** It cannot be one anyway: a
   constraint attaches to a single element, so relating two parameters needs either a cross-parameter
   validator over `Object[]` (positional, type-unsafe, breaks silently when parameters are reordered) or
@@ -275,30 +272,22 @@ Worth noting what the convention says versus what the code does: `CLAUDE.md` pre
 `CleanUpProperties`, where it validates `@ConfigurationProperties`, not request input. None of the
 nineteen monolith controllers validate anything. So this is unclaimed ground, not a deviation.
 
-The endpoint also got its first tests at all: `ProtocolControllerTest`, a `@WebMvcTest` slice with a
-`@MockitoBean` registry, eight cases — `404` and `200` for the single protocol, `400` for an inverted
-period, an unparseable date and each missing parameter, `200 []` for an empty period and `200` with one
-element. Two of them are built so a specific wrong answer cannot pass: `hasSize(1)` against an exact
-stub is what makes swapped `since`/`till` visible (swap them and the stub misses, Mockito returns an
-empty list, the size assertion fails), and the empty-period case needs its `verify` because a
-controller that returned `List.of()` without consulting the registry would produce the same body.
+`ProtocolControllerTest` uses `@WebMvcTest` with a mocked registry. It covers a protocol found by
+number and a missing protocol, an unparseable date, each missing parameter, empty and non-empty
+results, and a single-day request returning `200 []` and calling the registry. The single-protocol
+test checks `validUntil` against the fixture's expiry date. A separate HTTP test for `since > till`
+remains open.
 
-#### Open debt: the period query's SQL is not tested (2026-10-09)
+#### Period query integration tests (2026-11-27)
 
-`ProtocolRegistry.findProtocolsInPeriod` arrived in the same change, with its own `SELECT` and the
-grouping extracted into a shared `mapToResponse`. `ProtocolRegistryIT` does not mention it — there is
-no `@JdbcTest` case for it, and `ProtocolControllerTest` mocks the registry away. So the one part this
-section already argued is the risky part is the part with no coverage: the SQL string is neither
-compiled nor type-checked, and a mocked `JdbcClient` would prove nothing about it.
+`ProtocolRegistryIT` runs the query against PostgreSQL 17 via Testcontainers. The four period cases
+cover a protocol inside the range, both inclusive boundaries, exclusion of records outside the range,
+and a single day containing a protocol.
 
-Two specific things a test would pin. First the `BETWEEN` boundaries — the existing fixture is already
-well suited, holding protocols dated `2026-03-14` and `2026-04-02`, so a period of exactly
-`2026-03-14 … 2026-04-02` proves inclusivity at both ends, and `2026-03-15 … 2026-04-01` proves the
-other protocol is excluded. Second, the ordering: `ORDER BY a.protocol_id, a.row_num` with
-`LinkedHashMap` grouping means the public list comes back in **`protocol_id` order** — an internal
-surrogate key the design doc says must not reach a public contract. It does not leak as a field, but it
-does leak as the order of the response, which a client will depend on whether or not it is documented.
-For a date-range listing the defensible order is `a.protocol_date, a.protocol_id, a.row_num`.
+The query sorts by `protocol_date, protocol_id, row_num`, and the response groups rows in that
+order. The fixture dates and IDs currently increase together. Give an earlier protocol a larger ID
+to make the test catch a regression to sorting by ID alone.
+
 
 Schema resolution ended up as `spring.datasource.hikari.schema: publication` in `application.yaml`.
 The schema is a property of the *application*, identical on a laptop, in a container and in a test —
@@ -1090,14 +1079,9 @@ instructors-app       surefire 342      failsafe 23
 publication-service   surefire  19      failsafe   8      → 392 tests
 ```
 
-The `publication-service` surefire figure is measured; the other three are carried over from 2026-10-02
-and nothing in `instructors-app` has been touched since. The reactor has **not** been re-verified after
-the registry work of 2026-10-09: at module level one assertion in `ProtocolControllerTest` still
-compares `validUntil` against the assignment date rather than the fixture's `validUntil` (it lost a
-`plusYears(2)` while the three duplicated `DateTimeFormatter.ofPattern("yyyy-MM-dd")` calls were being
-replaced by `LocalDate.toString()`, which is already ISO-8601), and `spotless:check` wants the
-`BAD_REQUEST` throw wrapped — the added reason string pushed the line past 100 characters. Run
-`mvn spotless:apply` and a full `verify` before the figures above are trustworthy again.
+These counts are historical. The registry integration tests were reported passing before the
+latest controller change. A fresh `mvn clean verify` result for the full reactor is still pending.
+
 
 Ordered by what would hurt most if left alone:
 
