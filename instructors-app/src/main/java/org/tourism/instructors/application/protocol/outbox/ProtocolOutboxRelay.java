@@ -44,24 +44,22 @@ public class ProtocolOutboxRelay {
     }
 
     private List<Row> readRows() {
-        List<Row> rows =
-                jdbcClient
-                        .sql(
-                                """
-            SELECT
-                id, message_key, payload, attempts
-            FROM
-                instructors_grades.published_protocols_outbox
-            WHERE
-                sent_at IS NULL
-                AND dead_at IS NULL
-            ORDER BY
-                id
-            """)
-                        .withMaxRows(100)
-                        .query(Row.class)
-                        .list();
-        return rows;
+        return jdbcClient
+                .sql(
+                        """
+                        SELECT
+                            id, message_key, payload, attempts
+                        FROM
+                            instructors_grades.published_protocols_outbox
+                        WHERE
+                            sent_at IS NULL
+                            AND dead_at IS NULL
+                        ORDER BY
+                            id
+                        """)
+                .withMaxRows(100)
+                .query(Row.class)
+                .list();
     }
 
     private void markPermanentFail(Row row, ProtocolPublishPermanentException e) {

@@ -3,6 +3,7 @@ package org.tourism.instructors.application.reports;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.Month;
 import java.util.List;
 import java.util.Optional;
 import org.apache.poi.ss.usermodel.*;
@@ -14,8 +15,8 @@ import org.tourism.instructors.domain.protocol.repository.ProtocolRepository;
 @Service
 public class ReportService {
 
-    private static final LocalDate MIN_DATE = LocalDate.of(1900, 1, 1);
-    private static final LocalDate MAX_DATE = LocalDate.of(9999, 12, 31);
+    private static final LocalDate MIN_DATE = LocalDate.of(1900, Month.JANUARY, 1);
+    private static final LocalDate MAX_DATE = LocalDate.of(9999, Month.DECEMBER, 31);
 
     private final ProtocolRepository protocolRepository;
 

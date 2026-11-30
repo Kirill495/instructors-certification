@@ -138,9 +138,7 @@ public class ChatRegistrationHandler {
                         catalogService.findGradeById(Integer.parseInt(dataParts.getFirst())));
                 applyUserDataAndAdvance(bot, chatId, messageId, state);
             }
-            case "EDIT" -> {
-                handleEditCommand(bot, chatId, messageId, state, dataParts);
-            }
+            case "EDIT" -> handleEditCommand(bot, chatId, messageId, state, dataParts);
             default -> throw new UnknownButtonConversationException(step);
         }
     }

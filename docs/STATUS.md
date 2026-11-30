@@ -6,7 +6,7 @@ Related: [Publication service design](publication-service-design.md),
 [Multi-module conventions](multi-module-conventions.md),
 [Observability plan](observability-plan.md).
 
-**Last updated**: 2026-11-27
+**Last updated**: 2026-11-30
 
 ## Done and committed
 
@@ -278,7 +278,9 @@ results, and a single-day request returning `200 []` and calling the registry. T
 test checks `validUntil` against the fixture's expiry date. A separate HTTP test for `since > till`
 remains open.
 
-#### Period query integration tests (2026-11-27)
+#### Period query merged (2026-11-30)
+
+PR #94 merged the period query updates into `main` in `e4d4add`.
 
 `ProtocolRegistryIT` runs the query against PostgreSQL 17 via Testcontainers. The four period cases
 cover a protocol inside the range, both inclusive boundaries, exclusion of records outside the range,
