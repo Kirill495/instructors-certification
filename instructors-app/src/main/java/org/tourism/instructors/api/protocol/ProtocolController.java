@@ -65,7 +65,7 @@ public class ProtocolController {
         if ("XMLHttpRequest".equals(requestedWith)) {
             return "protocols/list :: tableRows";
         }
-        model.addAttribute("tourist", new TouristDTO());
+        model.addAttribute(TOURIST_ATTRIBUTE, new TouristDTO());
         return "protocols/list";
     }
 

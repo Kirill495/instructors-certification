@@ -15,6 +15,8 @@ public class ProtocolOutboxMetrics {
 
     private final JdbcClient jdbcClient;
     private final MeterRegistry meterRegistry;
+
+    @SuppressWarnings("java:S3077")
     private volatile MetricsData metricsData = new MetricsData(0, 0, 0);
 
     @PostConstruct

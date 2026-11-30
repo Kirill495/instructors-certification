@@ -5,6 +5,7 @@ import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.kafka.listener.RetryListener;
 
@@ -18,11 +19,11 @@ public class IngestRetryListener implements RetryListener {
 
     @Override
     public void failedDelivery(
-            ConsumerRecord<?, ?> record, @Nullable Exception ex, int deliveryAttempt) {
+            @NonNull ConsumerRecord<?, ?> rec, @Nullable Exception ex, int deliveryAttempt) {
         if ((deliveryAttempt > 0) && (deliveryAttempt % THRESHOLD_ATTEMPT_COUNT) == 0) {
             log.warn(
                     "Повторная обработка записи messageKey={}. Попытка #{}.",
-                    record.key(),
+                    rec.key(),
                     deliveryAttempt,
                     ex);
         }
@@ -30,7 +31,7 @@ public class IngestRetryListener implements RetryListener {
 
     @Override
     public void recoveryFailed(
-            ConsumerRecord<?, ?> record, @Nullable Exception original, Exception failure) {
+            ConsumerRecord<?, ?> rec, @Nullable Exception original, Exception failure) {
         meterRegistry
                 .counter(
                         "publication.ingest.dlt.records",
@@ -41,13 +42,13 @@ public class IngestRetryListener implements RetryListener {
                 .increment();
         log.error(
                 "Ошибка при восстановлении записи messageKey={}. Исходная ошибка={}",
-                record.key(),
+                rec.key(),
                 original,
                 failure);
     }
 
     @Override
-    public void recovered(ConsumerRecord<?, ?> record, @Nullable Exception ex) {
+    public void recovered(ConsumerRecord<?, ?> rec, @Nullable Exception ex) {
         meterRegistry
                 .counter(
                         "publication.ingest.dlt.records",
@@ -56,6 +57,6 @@ public class IngestRetryListener implements RetryListener {
                         "result",
                         "sent")
                 .increment();
-        log.warn("Сообщение messageKey={} перенесено в DLT", record.key(), ex);
+        log.warn("Сообщение messageKey={} перенесено в DLT", rec.key(), ex);
     }
 }

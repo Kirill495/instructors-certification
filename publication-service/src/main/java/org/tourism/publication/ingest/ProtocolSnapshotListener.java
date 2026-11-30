@@ -21,16 +21,16 @@ public class ProtocolSnapshotListener {
     private final ProtocolIngestService service;
 
     @KafkaListener(topics = TopicName.PROTOCOL_SNAPSHOTS)
-    public void onProtocolSnapshot(ConsumerRecord<String, ProtocolSnapshot> record) {
+    public void onProtocolSnapshot(ConsumerRecord<String, ProtocolSnapshot> rec) {
 
         int messageKey;
         try {
-            messageKey = Integer.parseInt(record.key());
+            messageKey = Integer.parseInt(rec.key());
         } catch (NumberFormatException exception) {
             throw new IncorrectMessageKeyException(
-                    "Некорректный ключ записи: {" + record.key() + "}", exception);
+                    "Некорректный ключ записи: {" + rec.key() + "}", exception);
         }
-        ProtocolSnapshot protocolSnapshot = record.value();
+        ProtocolSnapshot protocolSnapshot = rec.value();
 
         if (Objects.nonNull(protocolSnapshot)) {
             if (SUPPORTED_VERSION != protocolSnapshot.version()) {

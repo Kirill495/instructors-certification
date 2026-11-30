@@ -3,6 +3,7 @@ package org.tourism.instructors.domain.pending;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -69,7 +70,7 @@ public class PendingTourist {
     private String status = "PENDING";
 
     @Column(name = "created_at", nullable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime createdAt = LocalDateTime.now(ZoneOffset.UTC);
 
     public String getFullName() {
         return lastName + " " + firstName + (middleName != null ? " " + middleName : "");

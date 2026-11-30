@@ -1,5 +1,6 @@
 package org.tourism.instructors.api.bot.keyboards;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
@@ -48,7 +49,7 @@ public class CalendarKeyboard {
         for (int day = 1; day <= yearMonth.lengthOfMonth(); day++) {
             LocalDate date = yearMonth.atDay(day);
             week.add(button(String.valueOf(day), "cal:SELECT:" + date));
-            if (date.getDayOfWeek().getValue() == 7) {
+            if (date.getDayOfWeek().getValue() == DayOfWeek.SUNDAY.getValue()) {
                 rows.add(new ArrayList<>(week));
                 week.clear();
             }
