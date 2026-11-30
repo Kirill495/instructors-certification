@@ -33,7 +33,7 @@ public class ProtocolController {
     public List<ProtocolResponse> getProtocolsInPeriod(
             @RequestParam("since") LocalDate since, @RequestParam("till") LocalDate till) {
 
-        if (!since.isBefore(till)) {
+        if (since.isAfter(till)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "since должен быть раньше till");
         }

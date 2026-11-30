@@ -19,6 +19,7 @@ public class SecurityConfig {
 
     @Bean
     @Order(0)
+    @SuppressWarnings("java:S4502")
     public SecurityFilterChain actuatorFilterChain(HttpSecurity http) {
         http.securityMatcher(
                         new OrRequestMatcher(

@@ -74,7 +74,7 @@ public class ProtocolRegistry {
                         WHERE
                            a.protocol_date between :since and :till
                         ORDER BY
-                           a.protocol_id, a.row_num
+                           a.protocol_date, a.protocol_id, a.row_num
                            """)
                         .param("since", since)
                         .param("till", till)

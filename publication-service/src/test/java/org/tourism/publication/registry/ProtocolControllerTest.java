@@ -4,6 +4,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -60,19 +61,20 @@ class ProtocolControllerTest {
                 .andExpect(jsonPath("$.assignments[0].assignmentDate").value(assignmentDate))
                 .andExpect(
                         jsonPath("$.assignments[0].validUntil")
-                                .value(assignment.assignmentDate().toString()));
+                                .value(assignment.validUntil().toString()));
 
         verify(protocolRegistry).findProtocolByNumber(anyString());
     }
 
     @Test
-    void testFindProtocolsInPeriod_whenPeriodsNotCorrect_thenReturnsBadRequest() throws Exception {
+    void testFindProtocolsInPeriod_whenSinceEqualsToTill_thenReturns() throws Exception {
         mockMvc.perform(
                         MockMvcRequestBuilders.get("/api/v1/protocols")
                                 .param("since", "2026-10-09")
                                 .param("till", "2026-10-09"))
-                .andExpect(status().isBadRequest());
-        verify(protocolRegistry, never())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+        verify(protocolRegistry, times(1))
                 .findProtocolsInPeriod(any(LocalDate.class), any(LocalDate.class));
     }
 

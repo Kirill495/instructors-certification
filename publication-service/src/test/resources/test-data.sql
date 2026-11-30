@@ -38,7 +38,6 @@ VALUES
      'Иванов', 'Иван', 'Иванович',
      'Инструктор-проводник', 'водный', 'Аква', DATE '2026-03-14', DATE '2029-03-14');
 
--- Протокол 102, номер '16' — существует только чтобы WHERE было что отсеивать.
 INSERT INTO publication.published_assignments
     (protocol_id, protocol_date, order_number, protocol_number, row_num,
      last_name, first_name, middle_name,
@@ -47,3 +46,12 @@ VALUES
     (102, DATE '2026-04-02', '9', '16', 1,
      'Кузнецов', 'Алексей', 'Викторович',
      'Инструктор детско-юношеского туризма', 'лыжный', 'Метелица', DATE '2026-04-02', DATE '2029-04-02');
+
+INSERT INTO publication.published_assignments
+(protocol_id, protocol_date, order_number, protocol_number, row_num,
+ last_name, first_name, middle_name,
+ grade, kind_of_tourism, club, assignment_date, valid_until)
+VALUES
+    (103, DATE '2026-04-03', '10', '17', 1,
+     'Ефремов', 'Сергей', NULL,
+     'Инструктор детско-юношеского туризма', 'лыжный', 'Метелица', DATE '2026-04-03', DATE '2029-04-03');
