@@ -6,7 +6,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -16,24 +18,75 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.tourism.publication.api.SecurityConfig;
+import org.tourism.publication.apikey.ApiKeyService;
 import org.tourism.publication.registry.dto.AssignmentResponse;
 import org.tourism.publication.registry.dto.ProtocolResponse;
 
+@Import(SecurityConfig.class)
 @WebMvcTest(ProtocolController.class)
+@WithMockUser
 class ProtocolControllerTest {
 
     @Autowired private MockMvc mockMvc;
 
     @MockitoBean private ProtocolRegistry protocolRegistry;
+    @MockitoBean private ApiKeyService apiKeyService;
+
+    @Test
+    @WithAnonymousUser
+    void testGetProtocolByNumber_whenApiKeyIsMissing_thenReturnsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/v1/protocols/1")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(protocolRegistry);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void testGetProtocolByNumber_whenBearerSeparatorIsMissing_thenReturnsUnauthorized()
+            throws Exception {
+        mockMvc.perform(get("/api/v1/protocols/1").header("Authorization", "BearerXPrefix.secret"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(apiKeyService, protocolRegistry);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void testGetProtocolByNumber_whenBearerKeyIsRejected_thenReturnsUnauthorized()
+            throws Exception {
+        String rawKey = "prefix.secret";
+        when(apiKeyService.findClientIdByApiKey(rawKey)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/v1/protocols/1").header("Authorization", "bearer " + rawKey))
+                .andExpect(status().isUnauthorized());
+
+        verify(apiKeyService).findClientIdByApiKey(rawKey);
+        verifyNoInteractions(protocolRegistry);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void testGetProtocolByNumber_whenBearerKeyIsValid_thenReturnsProtocol() throws Exception {
+        String rawKey = "prefix.secret";
+        when(apiKeyService.findClientIdByApiKey(rawKey)).thenReturn(Optional.of(1L));
+        when(protocolRegistry.findProtocolByNumber("1"))
+                .thenReturn(Optional.of(buildProtocol("1", LocalDate.parse("2026-10-08"))));
+
+        mockMvc.perform(get("/api/v1/protocols/1").header("Authorization", "Bearer " + rawKey))
+                .andExpect(status().isOk());
+
+        verify(apiKeyService).findClientIdByApiKey(rawKey);
+        verify(protocolRegistry).findProtocolByNumber("1");
+    }
 
     @Test
     void testGetProtocolByNumber_whenProtocolDoesNotExists_thenReturnsNotFound() throws Exception {
         when(protocolRegistry.findProtocolByNumber("1")).thenReturn(Optional.empty());
-        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/protocols/1"))
-                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/protocols/1")).andExpect(status().isNotFound());
         verify(protocolRegistry).findProtocolByNumber(anyString());
     }
 
@@ -44,7 +97,7 @@ class ProtocolControllerTest {
         ProtocolResponse protocol = buildProtocol("1", LocalDate.parse(assignmentDate));
         AssignmentResponse assignment = protocol.assignments().getFirst();
         when(protocolRegistry.findProtocolByNumber("1")).thenReturn(Optional.of(protocol));
-        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/protocols/1"))
+        mockMvc.perform(get("/api/v1/protocols/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.number").value(protocol.number()))
                 .andExpect(jsonPath("$.date").value(protocol.date().toString()))
@@ -69,7 +122,7 @@ class ProtocolControllerTest {
     @Test
     void testFindProtocolsInPeriod_whenSinceEqualsToTill_thenReturns() throws Exception {
         mockMvc.perform(
-                        MockMvcRequestBuilders.get("/api/v1/protocols")
+                        get("/api/v1/protocols")
                                 .param("since", "2026-10-09")
                                 .param("till", "2026-10-09"))
                 .andExpect(status().isOk())
@@ -82,7 +135,7 @@ class ProtocolControllerTest {
     void testFindProtocolsInPeriod_whenSinceParameterIsIncorrect_thenReturnsBadRequest()
             throws Exception {
         mockMvc.perform(
-                        MockMvcRequestBuilders.get("/api/v1/protocols")
+                        get("/api/v1/protocols")
                                 .param("since", "2026-20-09")
                                 .param("till", "2026-10-09"))
                 .andExpect(status().isBadRequest());
@@ -93,7 +146,7 @@ class ProtocolControllerTest {
     @Test
     void testFindProtocolsInPeriod_whenNoProtocolsExists_thenReturnsEmptyList() throws Exception {
         mockMvc.perform(
-                        MockMvcRequestBuilders.get("/api/v1/protocols")
+                        get("/api/v1/protocols")
                                 .param("since", "2026-10-09")
                                 .param("till", "2026-10-10"))
                 .andExpect(status().isOk())
@@ -109,10 +162,7 @@ class ProtocolControllerTest {
         ProtocolResponse protocol = buildProtocol("1", LocalDate.parse(since));
         when(protocolRegistry.findProtocolsInPeriod(LocalDate.parse(since), LocalDate.parse(till)))
                 .thenReturn(List.of(protocol));
-        mockMvc.perform(
-                        MockMvcRequestBuilders.get("/api/v1/protocols")
-                                .param("since", since)
-                                .param("till", till))
+        mockMvc.perform(get("/api/v1/protocols").param("since", since).param("till", till))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)));
         verify(protocolRegistry).findProtocolsInPeriod(any(LocalDate.class), any(LocalDate.class));
@@ -122,7 +172,7 @@ class ProtocolControllerTest {
     void testFindProtocolsInPeriod_whenSinceParameterNotSpecified_thenReturnsBadRequest()
             throws Exception {
         String till = "2026-10-09";
-        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/protocols").param("till", till))
+        mockMvc.perform(get("/api/v1/protocols").param("till", till))
                 .andExpect(status().isBadRequest());
         verify(protocolRegistry, never())
                 .findProtocolsInPeriod(any(LocalDate.class), any(LocalDate.class));
@@ -132,7 +182,7 @@ class ProtocolControllerTest {
     void testFindProtocolsInPeriod_whenTillParameterNotSpecified_thenReturnsBadRequest()
             throws Exception {
         String since = "2026-10-09";
-        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/protocols").param("since", since))
+        mockMvc.perform(get("/api/v1/protocols").param("since", since))
                 .andExpect(status().isBadRequest());
         verify(protocolRegistry, never())
                 .findProtocolsInPeriod(any(LocalDate.class), any(LocalDate.class));

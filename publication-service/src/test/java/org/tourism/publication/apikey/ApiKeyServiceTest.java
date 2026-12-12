@@ -134,6 +134,15 @@ class ApiKeyServiceTest {
         verify(apiKeyRepository, never()).findByPrefix(PREFIX);
     }
 
+    @Test
+    void testFindClientIdByApiKey_whenExistsRevokedKey_thenReturnEmptyOpt() {
+        String rawKey = PREFIX + "." + SECRET;
+        StoredApiKey revokedKey = buildRevokedKey();
+        when(apiKeyRepository.findByPrefix(PREFIX)).thenReturn(Optional.ofNullable(revokedKey));
+        Optional<Long> clientIdOpt = apiKeyService.findClientIdByApiKey(rawKey);
+        assertTrue(clientIdOpt.isEmpty());
+    }
+
     private static StoredApiKey buildKey() {
         OffsetDateTime createdAt =
                 OffsetDateTime.of(

@@ -6,7 +6,7 @@ Related: [Publication service design](publication-service-design.md),
 [Multi-module conventions](multi-module-conventions.md),
 [Observability plan](observability-plan.md).
 
-**Last updated**: 2026-11-30
+**Last updated**: 2026-12-12
 
 ## Done and committed
 
@@ -1069,8 +1069,8 @@ Authentication on the public API — item 2 of Next steps. Observability, which 
 test: separate database and Flyway, state transfer with the protocol id as message key, tombstones,
 compaction, the transactional outbox, an idempotent consumer, the public read endpoint, retention, and
 now dead-row handling. There is no "remove it from the monolith" stage — all nineteen monolith
-controllers are internal, so the registry was added rather than moved. What remains is hardening and the
-public-facing authentication.
+controllers are internal, so the registry was added rather than moved. The registry now authenticates external clients with API keys.
+Shared administrator sign-in and operational hardening remain.
 
 `mvn clean verify` on the whole reactor was green as of 2026-10-02, with no model warnings, no Mockito
 self-attach warning and no skipped jacoco step anywhere. Coverage clears the 50% threshold in both
@@ -1109,31 +1109,25 @@ Ordered by what would hurt most if left alone:
 
    Done **before** authentication on purpose: while there are no external clients the cost of being blind
    is zero, and on the day the first one arrives it is at its highest.
-2. **Authentication on the public API.** API keys in a header first, per the design doc: they give a
-   clear model of who the client is, what it may do and how to revoke it. Keys live in the service's own
-   database — reading the monolith's `User` table is exactly the coupling the split removed. ~~Fix the
-   `200`-with-`null`-body response while in that controller~~ — done 2026-10-09, along with three more
-   contract defects in the same file; see the registry section above. The endpoint's success semantics
-   are now right, which was the precondition for putting a key in front of it. OAuth2 client
-   credentials earn their complexity once there are several clients.
+2. ~~**Authentication on the public API.**~~ **Done 2026-12-12.** External clients send their API key
+   in the `Authorization: Bearer` header to read the registry. The publication service stores the
+   prefix and a SHA-256 hash of the secret. Issuing or revoking a key through
+   `/api/v1/admin/api-keys` requires the `ADMIN` role.
 
-   Decided while fixing that controller, since it is the same file auth will touch: keys live in a
-   table of this service, stored as a SHA-256 hash of a 256-bit random secret plus a non-secret
-   `prefix` for lookup and logs — a slow KDF is for passwords, which have low entropy and can be
-   guessed from a dictionary; a random key has nothing to guess, and a deterministic hash can be
-   indexed. Transport is `Authorization: Bearer`, never a query parameter, which would land in nginx's
-   access log. The filter chain goes beside the actuator one, `securityMatcher("/api/v1/**")` and
-   `STATELESS`. Note that `publication-service` has **no Spring Security at all** today — not the
-   starter, not one `SecurityFilterChain` — so the first thing adding it will do is put
-   `/actuator/prometheus` on port 7001 behind basic auth and turn the Prometheus target red. The
-   `@Order(0)` chain in the monolith is the pattern to copy.
-3. **Decide how durable the topic really is.** The design argues that a compacted topic makes the
+   The branch tests were reported passing on 2026-12-12. The integration test reads a protocol with
+   an issued key (`200 OK`), revokes the key and repeats the request (`401 Unauthorized`).
+3. **Move user accounts and sign-in out of the monolith into a shared identity service.** This is
+   the next major architectural step. An administrator should be able to use one account for both
+   the monolith and the publication service’s administrative REST API. The publication service
+   continues to own the issuance and revocation of API keys for external clients. Evaluate
+   Keycloak locally before migrating existing accounts.
+4. **Decide how durable the topic really is.** The design argues that a compacted topic makes the
    service database a cache that can be dropped and rebuilt, which is what excuses it from backups. But
    `replicas(1)` on a single broker means that source of truth lives on one disk with no copy. Either
    run RF ≥ 3 with `min.insync.replicas=2` in production, or accept that the service database needs
    backing up after all. Replication factor, unlike partition count, can still be changed later — a
    reassignment is tedious but does not break per-key ordering.
-4. **Deferred debts.** Set `includeTestSourceDirectory` so checkstyle reaches test sources — this one
+5. **Deferred debts.** Set `includeTestSourceDirectory` so checkstyle reaches test sources — this one
    has already cost something, see the star import above. Then: drop the dead `?currentschema=` from the
    jdbc urls; ~~apply `bind: { create_host_path: false }` to the single-file compose mounts~~ done
    2026-09-30, all three (`nginx.conf`, `secrets.yaml`, `prometheus.yml`) now use the long syntax with
