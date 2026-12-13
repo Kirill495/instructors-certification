@@ -33,7 +33,8 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
         } else {
             if (authorization.length() > BEARER_PREFIX.length()
-                    && authorization.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
+                    && authorization.regionMatches(
+                            true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
 
                 String rawKey = authorization.substring(7);
                 Optional<Long> clientIdOpt = apiKeyService.findClientIdByApiKey(rawKey);
